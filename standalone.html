@@ -1,0 +1,1355 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ResumeCraft — Live A4 Resume Builder (Standalone)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./src/styles/variables.css" />
+    <link rel="stylesheet" href="./src/styles/global.css" />
+    <link rel="stylesheet" href="./src/styles/editor.css" />
+    <link rel="stylesheet" href="./src/styles/preview.css" />
+    <style>
+      /* Standalone window.print() overrides so only the A4 resume prints cleanly */
+      @media print {
+        .app-header,
+        .toolbar,
+        .mobile-tabs,
+        .editor-pane,
+        .preview-controls,
+        .toast-banner,
+        .modal-backdrop {
+          display: none !important;
+        }
+        .app-shell,
+        .workspace,
+        .preview-pane,
+        .preview-stage-wrapper,
+        .preview-scale-box {
+          display: block !important;
+          position: static !important;
+          visibility: visible !important;
+          width: 100% !important;
+          height: auto !important;
+          min-height: 0 !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          overflow: visible !important;
+          transform: none !important;
+          background: #ffffff !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <header class="app-header">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">📄</div>
+          <h1 class="brand-title">ResumeCraft</h1>
+          <span class="autosave-badge" title="All edits are automatically saved in localStorage">
+            Auto-saved
+          </span>
+        </div>
+
+        <div class="header-actions">
+          <button type="button" class="btn" id="btn-load-sample">✨ <span class="btn-label-hide-sm">Load Sample</span></button>
+          <button type="button" class="btn" id="btn-export-json">⬇ <span class="btn-label-hide-sm">Export JSON</span></button>
+          <button type="button" class="btn" id="btn-import-json">⬆ <span class="btn-label-hide-sm">Import JSON</span></button>
+          <input type="file" id="import-file-input" accept="application/json,.json" class="sr-only" aria-label="Import resume JSON file" />
+          <button type="button" class="btn btn-icon" id="btn-theme-toggle" aria-label="Toggle editor light/dark mode" title="Toggle editor theme">🌙</button>
+          <button type="button" class="btn btn-danger-outline" id="btn-reset">↺ <span class="btn-label-hide-sm">Reset</span></button>
+          <button type="button" class="btn btn-primary" id="btn-export-pdf">🖨 <span>Export PDF</span></button>
+        </div>
+      </header>
+
+      <section class="toolbar" aria-label="Resume appearance controls">
+        <div class="toolbar-group">
+          <span class="toolbar-label" id="tpl-label">Template</span>
+          <div class="segmented-control" role="group" aria-labelledby="tpl-label" id="template-buttons">
+            <button type="button" class="segmented-btn" data-template="classic">Classic</button>
+            <button type="button" class="segmented-btn" data-template="modern">Modern</button>
+            <button type="button" class="segmented-btn" data-template="minimal">Minimal</button>
+          </div>
+        </div>
+
+        <div class="toolbar-group">
+          <span class="toolbar-label" id="color-label">Accent</span>
+          <div class="color-swatches" role="group" aria-labelledby="color-label" id="color-swatches"></div>
+          <label class="sr-only" for="custom-accent-color">Custom accent color</label>
+          <input type="color" id="custom-accent-color" class="color-picker-native" title="Pick a custom accent color" />
+        </div>
+
+        <div class="toolbar-group">
+          <label class="toolbar-label" for="font-family-select">Font</label>
+          <select id="font-family-select" class="toolbar-select">
+            <option value="inter">Inter (Sans)</option>
+            <option value="source">Source Sans 3</option>
+            <option value="merriweather">Merriweather (Serif)</option>
+          </select>
+
+          <div class="font-size-control">
+            <label class="toolbar-label" for="font-size-slider">Size</label>
+            <input id="font-size-slider" type="range" min="8.5" max="12" step="0.5" value="10" />
+            <span id="font-size-value">10pt</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="mobile-tabs" role="tablist" aria-label="Editor view switcher">
+        <button type="button" role="tab" id="tab-edit" class="mobile-tab-btn is-active" aria-selected="true">✎ Edit</button>
+        <button type="button" role="tab" id="tab-preview" class="mobile-tab-btn" aria-selected="false">👁 Preview</button>
+      </div>
+
+      <main class="workspace">
+        <div id="panel-edit" class="editor-pane">
+          <div class="editor-stack" id="editor-root"></div>
+        </div>
+
+        <section id="panel-preview" class="preview-pane" aria-label="Live A4 Resume Preview">
+          <div class="preview-controls">
+            <span class="preview-meta" id="preview-page-meta">A4 Live Preview • 1 Page</span>
+            <span class="preview-meta" id="preview-zoom-meta">Zoom: 100%</span>
+          </div>
+
+          <div class="preview-stage-wrapper" id="preview-stage-wrapper">
+            <div class="preview-scale-box" id="preview-scale-box">
+              <div class="resume-sheet" id="resume-sheet">
+                <div id="page-break-guides"></div>
+                <div id="resume-sheet-content"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div id="confirm-modal" class="modal-backdrop" style="display: none;" role="presentation">
+      <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-desc">
+        <h2 id="confirm-title" class="modal-title">Reset Resume?</h2>
+        <p id="confirm-desc" class="modal-desc">
+          This will clear all personal info, experience, projects, education, skills, and certifications from your browser storage. Export JSON first if you want a backup.
+        </p>
+        <div class="modal-actions">
+          <button type="button" class="btn" id="btn-modal-cancel">Cancel</button>
+          <button type="button" class="btn btn-danger" id="btn-modal-confirm">Reset Everything</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast-banner" class="toast-banner" style="display: none;" role="status" aria-live="polite"></div>
+
+    <script>
+      (function () {
+        'use strict';
+
+        var STORAGE_KEY = 'resume_builder_data_v1';
+        var THEME_KEY = 'resume_builder_theme_v1';
+
+        var ACCENT_COLORS = [
+          { name: 'Cobalt Blue', value: '#2563eb' },
+          { name: 'Teal', value: '#0d9488' },
+          { name: 'Emerald', value: '#059669' },
+          { name: 'Slate', value: '#334155' },
+          { name: 'Burgundy', value: '#9f1239' },
+          { name: 'Indigo', value: '#4f46e5' },
+        ];
+
+        var FONT_STACKS = {
+          inter: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+          source: "'Source Sans 3', 'Segoe UI', sans-serif",
+          merriweather: "'Merriweather', Georgia, serif",
+        };
+
+        var ACTION_VERBS = new Set([
+          'accelerated','achieved','adapted','administered','analyzed','architected','assembled','assessed','automated',
+          'balanced','boosted','built','calculated','championed','collaborated','consolidated','constructed','coordinated',
+          'created','cut','debugged','decreased','defined','delivered','deployed','designed','developed','devised',
+          'diagnosed','directed','discovered','documented','doubled','drove','eliminated','enabled','engineered',
+          'enhanced','established','evaluated','executed','expanded','expedited','facilitated','formulated','founded',
+          'generated','guided','headed','identified','implemented','improved','increased','initiated','innovated',
+          'inspected','installed','instituted','integrated','introduced','investigated','launched','led','maintained',
+          'managed','mapped','maximized','mentored','migrated','minimized','modeled','modernized','monitored',
+          'negotiated','optimized','orchestrated','organized','outperformed','overhauled','oversaw','partnered',
+          'pioneered','planned','prepared','presented','prioritized','produced','programmed','projected','proposed',
+          'prototyped','published','rebuilt','redesigned','reduced','refactored','refined','remediated','reorganized',
+          'replaced','resolved','restructured','revamped','reviewed','revised','scaled','scheduled','secured','shaped',
+          'shipped','simplified','solved','spearheaded','standardized','streamlined','strengthened','structured',
+          'supervised','supported','surpassed','sustained','tested','trained','transformed','tripled','troubleshot',
+          'unified','upgraded','validated','verified','visualized'
+        ]);
+
+        function createId(prefix) {
+          return prefix + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+        }
+
+        function createDefaultResume() {
+          return {
+            personal: { name: '', title: '', email: '', phone: '', city: '', linkedin: '', github: '' },
+            summary: '',
+            education: [],
+            experience: [],
+            projects: [],
+            skills: [],
+            certifications: [],
+            sectionVisibility: { summary: true, experience: true, projects: true, education: true, skills: true, certifications: true },
+            settings: { template: 'classic', accentColor: '#2563eb', fontFamily: 'inter', fontSize: 10 },
+          };
+        }
+
+        function getSampleResume() {
+          return {
+            personal: {
+              name: 'Aarav Mehta',
+              title: 'Frontend Software Engineer',
+              email: 'aarav.mehta@example.com',
+              phone: '+1 (415) 890-3412',
+              city: 'San Francisco, CA',
+              linkedin: 'https://linkedin.com/in/aaravmehta',
+              github: 'https://github.com/aaravmehta',
+            },
+            summary: 'Product-focused Frontend Engineer with 3+ years of experience building accessible, high-throughput React and TypeScript web applications. Reduced core bundle sizes by 38% and led design-system adoption across 4 product squads.',
+            experience: [
+              {
+                id: 'exp-sample-1',
+                role: 'Frontend Software Engineer',
+                company: 'NovaCloud Systems',
+                location: 'San Francisco, CA',
+                employmentType: 'Full-time',
+                startDate: '2023-06',
+                endDate: '',
+                current: true,
+                bullets: [
+                  'Architected a virtualized analytics table in React 18 capable of rendering 50,000+ rows at 60 FPS.',
+                  'Reduced initial JavaScript payload by 38% via route-level code splitting and tree-shaking audits.',
+                  'Partnered with 3 designers to ship 24 WCAG 2.1 AA compliant UI primitives adopted across 4 teams.',
+                ],
+              },
+              {
+                id: 'exp-sample-2',
+                role: 'Software Engineering Intern',
+                company: 'FinPulse Labs',
+                location: 'Austin, TX',
+                employmentType: 'Internship',
+                startDate: '2022-05',
+                endDate: '2022-08',
+                current: false,
+                bullets: [
+                  'Built real-time invoice reconciliation workflows in React and Vite, cutting manual QA time by 45%.',
+                  'Implemented automated unit and integration tests using Vitest, raising module coverage from 52% to 89%.',
+                ],
+              },
+            ],
+            projects: [
+              {
+                id: 'proj-sample-1',
+                name: 'PulseBoard — Real-Time Incident Dashboard',
+                tech: 'React, TypeScript, WebSockets, CSS Grid',
+                link: 'https://github.com/aaravmehta/pulseboard',
+                bullets: [
+                  'Designed a keyboard-first incident triage board handling 200+ live telemetry events per second.',
+                  'Added offline state persistence and custom alert filters, cutting triage time by 30% in user trials.',
+                ],
+              },
+              {
+                id: 'proj-sample-2',
+                name: 'MarkFlow — Browser Markdown & PDF Studio',
+                tech: 'JavaScript, Vite, IndexedDB',
+                link: 'https://markflow-demo.example.com',
+                bullets: ['Created a zero-backend document editor with live split preview and print-ready A4 stylesheets.'],
+              },
+            ],
+            education: [
+              {
+                id: 'edu-sample-1',
+                institution: 'University of California, Davis',
+                degree: 'B.S.',
+                field: 'Computer Science',
+                location: 'Davis, CA',
+                startDate: '2019-09',
+                endDate: '2023-05',
+                gpa: '3.84 / 4.0',
+              },
+            ],
+            skills: ['JavaScript (ES6+)', 'TypeScript', 'React 18', 'Vite', 'HTML5 & CSS3', 'Accessibility (WCAG)', 'REST & GraphQL', 'Git & CI/CD', 'Vitest'],
+            certifications: [
+              { id: 'cert-sample-1', title: 'Meta Front-End Developer Professional Certificate', issuer: 'Coursera / Meta', date: '2023-02', link: '' },
+              { id: 'cert-sample-2', title: '1st Place — HackDavis Developer Productivity Track', issuer: 'UC Davis', date: '2022-04', link: '' },
+            ],
+            sectionVisibility: { summary: true, experience: true, projects: true, education: true, skills: true, certifications: true },
+            settings: Object.assign({}, resume.settings),
+          };
+        }
+
+        function normalizeResume(raw) {
+          var base = createDefaultResume();
+          if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+          return {
+            personal: Object.assign({}, base.personal, raw.personal || {}),
+            summary: typeof raw.summary === 'string' ? raw.summary : '',
+            education: Array.isArray(raw.education) ? raw.education : [],
+            experience: Array.isArray(raw.experience) ? raw.experience : [],
+            projects: Array.isArray(raw.projects) ? raw.projects : [],
+            skills: Array.isArray(raw.skills) ? raw.skills : [],
+            certifications: Array.isArray(raw.certifications) ? raw.certifications : [],
+            sectionVisibility: Object.assign({}, base.sectionVisibility, raw.sectionVisibility || {}),
+            settings: Object.assign({}, base.settings, raw.settings || {}),
+          };
+        }
+
+        function loadSavedResume() {
+          try {
+            var raw = localStorage.getItem(STORAGE_KEY);
+            return raw ? normalizeResume(JSON.parse(raw)) : createDefaultResume();
+          } catch (e) {
+            return createDefaultResume();
+          }
+        }
+
+        var resume = loadSavedResume();
+        var theme = 'light';
+        try {
+          theme = JSON.parse(localStorage.getItem(THEME_KEY)) || 'light';
+        } catch (e) {
+          theme = 'light';
+        }
+        var openSections = { personal: true, summary: true, education: true, experience: true, projects: false, skills: true, certifications: false };
+        var tipsOpen = false;
+        var mobileTab = 'edit';
+        var toastTimer = null;
+
+        function saveResume() {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(resume));
+          } catch (e) {}
+        }
+
+        function esc(str) {
+          return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+        }
+
+        function validateEmail(v) {
+          var t = (v || '').trim();
+          if (!t) return '';
+          return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(t) ? '' : 'Enter a valid email address (e.g., name@domain.com).';
+        }
+
+        function validatePhone(v) {
+          var t = (v || '').trim();
+          if (!t) return '';
+          var digits = t.replace(/\D/g, '');
+          return (/^[+\d\s().-]+$/.test(t) && digits.length >= 7 && digits.length <= 15) ? '' : 'Enter a valid phone number (7–15 digits).';
+        }
+
+        function validateUrl(v) {
+          var t = (v || '').trim();
+          if (!t) return '';
+          var cand = /^https?:\/\//i.test(t) ? t : 'https://' + t;
+          try {
+            var u = new URL(cand);
+            return u.hostname.indexOf('.') !== -1 ? '' : 'Enter a valid web link.';
+          } catch (e) {
+            return 'Enter a valid web link.';
+          }
+        }
+
+        function normalizeHref(v) {
+          var t = (v || '').trim();
+          if (!t) return '';
+          return /^https?:\/\//i.test(t) ? t : 'https://' + t;
+        }
+
+        function displayUrl(v) {
+          return (v || '').trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '');
+        }
+
+        function formatYearMonth(v) {
+          if (!v) return '';
+          var m = /^(\d{4})-(\d{2})$/.exec(v.trim());
+          if (!m) return v;
+          var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+          var idx = Number(m[2]) - 1;
+          return idx >= 0 && idx <= 11 ? months[idx] + ' ' + m[1] : v;
+        }
+
+        function formatDateRange(s, e, cur) {
+          var start = formatYearMonth(s);
+          var end = cur ? 'Present' : formatYearMonth(e);
+          if (start && end) return start + ' – ' + end;
+          return start || end || '';
+        }
+
+        function arrayMove(arr, from, to) {
+          if (from === to || from < 0 || to < 0 || from >= arr.length || to >= arr.length) return arr;
+          var copy = arr.slice();
+          var item = copy.splice(from, 1)[0];
+          copy.splice(to, 0, item);
+          return copy;
+        }
+
+        function showToast(msg, type) {
+          var el = document.getElementById('toast-banner');
+          el.textContent = msg;
+          el.className = 'toast-banner ' + (type === 'error' ? 'is-error' : 'is-success');
+          el.style.display = 'flex';
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(function () {
+            el.style.display = 'none';
+          }, 3500);
+        }
+
+        function analyzeResume() {
+          var tips = [];
+          var passed = 0;
+          var total = 0;
+          var p = resume.personal;
+          var vis = resume.sectionVisibility;
+
+          total += 1;
+          if (p.name.trim() && p.email.trim() && !validateEmail(p.email) && p.phone.trim() && !validatePhone(p.phone)) {
+            passed += 1;
+            tips.push({ status: 'pass', message: 'Contact details look complete and valid (name, email, phone).' });
+          } else {
+            tips.push({ status: 'warning', message: 'Add your full name, a valid email, and a valid phone number so recruiters can reach you.' });
+          }
+
+          if (vis.summary !== false) {
+            total += 1;
+            var sLen = resume.summary.trim().length;
+            if (sLen === 0) {
+              tips.push({ status: 'warning', message: 'Add a concise 2–3 sentence summary (120–350 characters) highlighting your core value.' });
+            } else if (sLen < 60) {
+              tips.push({ status: 'warning', message: 'Summary is quite short (' + sLen + ' chars). Aim for 120–350 characters.' });
+            } else if (sLen > 450) {
+              tips.push({ status: 'warning', message: 'Summary is ' + sLen + ' characters. Trim it under 450 characters for quick scanning.' });
+            } else {
+              passed += 1;
+              tips.push({ status: 'pass', message: 'Summary length (' + sLen + ' chars) is crisp and easy to scan.' });
+            }
+          }
+
+          var expBullets = resume.experience.reduce(function (acc, e) { return acc.concat(e.bullets || []); }, []).map(function (b) { return b.trim(); }).filter(Boolean);
+          var projBullets = resume.projects.reduce(function (acc, pr) { return acc.concat(pr.bullets || []); }, []).map(function (b) { return b.trim(); }).filter(Boolean);
+          var allBullets = expBullets.concat(projBullets);
+
+          if (allBullets.length > 0) {
+            total += 1;
+            var weakCount = allBullets.filter(function (b) {
+              var w = (b.replace(/^[^a-zA-Z]+/, '').split(/\s+/)[0] || '').toLowerCase();
+              return !ACTION_VERBS.has(w);
+            }).length;
+            if (weakCount === 0) {
+              passed += 1;
+              tips.push({ status: 'pass', message: 'Every bullet point starts with a strong action verb.' });
+            } else {
+              tips.push({ status: 'warning', message: weakCount + ' bullet(s) do not start with a strong action verb (e.g., "Built", "Reduced", "Led").' });
+            }
+
+            total += 1;
+            var metricCount = expBullets.filter(function (b) { return /(\d+%?|\$\d+|x\d+|\d+x)/i.test(b); }).length;
+            if (expBullets.length > 0 && metricCount === 0) {
+              tips.push({ status: 'warning', message: 'No numbers or metrics found in Experience bullets. Add measurable results (e.g., "38%", "$12k").' });
+            } else if (expBullets.length > 0 && metricCount < Math.ceil(expBullets.length / 2)) {
+              passed += 0.5;
+              tips.push({ status: 'info', message: metricCount + ' of ' + expBullets.length + ' experience bullets include numbers. Add metrics to more bullets.' });
+            } else if (expBullets.length > 0) {
+              passed += 1;
+              tips.push({ status: 'pass', message: 'Strong quantified impact — your experience bullets include concrete numbers.' });
+            } else {
+              passed += 0.5;
+            }
+          } else {
+            total += 1;
+            tips.push({ status: 'warning', message: 'Add bullet points under Experience or Projects to showcase achievements.' });
+          }
+
+          if (vis.skills !== false) {
+            total += 1;
+            var sc = resume.skills.length;
+            if (sc === 0) {
+              tips.push({ status: 'warning', message: 'Add relevant skills to improve ATS keyword matching.' });
+            } else if (sc < 4) {
+              tips.push({ status: 'info', message: 'You have ' + sc + ' skill(s). Listing 6–14 targeted skills works best.' });
+            } else if (sc > 22) {
+              tips.push({ status: 'warning', message: 'You have ' + sc + ' skills listed. Consider trimming to your strongest 10–18.' });
+            } else {
+              passed += 1;
+              tips.push({ status: 'pass', message: 'Skills section has a balanced ' + sc + ' keywords.' });
+            }
+          }
+
+          return { score: total > 0 ? Math.round((passed / total) * 100) : 0, tips: tips };
+        }
+
+        function applyTheme() {
+          document.documentElement.setAttribute('data-theme', theme);
+          document.getElementById('btn-theme-toggle').textContent = theme === 'dark' ? '☀️' : '🌙';
+          try {
+            localStorage.setItem(THEME_KEY, JSON.stringify(theme));
+          } catch (e) {}
+        }
+
+        function renderToolbar() {
+          var s = resume.settings;
+          document.querySelectorAll('#template-buttons .segmented-btn').forEach(function (btn) {
+            var active = btn.getAttribute('data-template') === s.template;
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-pressed', String(active));
+          });
+
+          var swatchesEl = document.getElementById('color-swatches');
+          swatchesEl.innerHTML = ACCENT_COLORS.map(function (c) {
+            var active = s.accentColor.toLowerCase() === c.value.toLowerCase();
+            return '<button type="button" class="color-swatch ' + (active ? 'is-active' : '') + '" data-color="' + c.value + '" style="background-color:' + c.value + '" aria-label="Select ' + c.name + ' accent color" title="' + c.name + '"></button>';
+          }).join('');
+          swatchesEl.querySelectorAll('button').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              resume.settings.accentColor = btn.getAttribute('data-color');
+              saveResume();
+              renderToolbar();
+              renderPreview();
+            });
+          });
+
+          document.getElementById('custom-accent-color').value = s.accentColor;
+          document.getElementById('font-family-select').value = s.fontFamily;
+          document.getElementById('font-size-slider').value = s.fontSize;
+          document.getElementById('font-size-value').textContent = s.fontSize + 'pt';
+        }
+
+        function renderTipsCard() {
+          var analysis = analyzeResume();
+          var pillClass = analysis.score >= 80 ? 'is-good' : analysis.score >= 50 ? 'is-ok' : 'is-low';
+          var warnings = analysis.tips.filter(function (t) { return t.status === 'warning'; }).length;
+          return (
+            '<section class="tips-card" id="tips-card-el">' +
+              '<button type="button" class="tips-header" id="btn-toggle-tips" aria-expanded="' + tipsOpen + '">' +
+                '<span class="tips-title-row">' +
+                  '<span>💡 Resume Tips &amp; Checks</span>' +
+                  '<span class="score-pill ' + pillClass + '">' + analysis.score + '% Ready</span>' +
+                  (warnings > 0 ? '<span class="section-count-badge">' + warnings + ' suggestion' + (warnings > 1 ? 's' : '') + '</span>' : '') +
+                '</span>' +
+                '<span>' + (tipsOpen ? '▲' : '▼') + '</span>' +
+              '</button>' +
+              (tipsOpen
+                ? '<div class="tips-body"><ul class="tips-list">' +
+                    analysis.tips.map(function (t) {
+                      var icon = t.status === 'pass' ? '✔' : t.status === 'warning' ? '⚠' : 'ℹ';
+                      return '<li class="tip-item is-' + t.status + '"><span class="tip-icon">' + icon + '</span><span>' + esc(t.message) + '</span></li>';
+                    }).join('') +
+                  '</ul></div>'
+                : '') +
+            '</section>'
+          );
+        }
+
+        function updateTipsInPlace() {
+          var existing = document.getElementById('tips-card-el');
+          if (!existing) return;
+          var tmp = document.createElement('div');
+          tmp.innerHTML = renderTipsCard();
+          existing.replaceWith(tmp.firstElementChild);
+          bindTipsToggle();
+        }
+
+        function bindTipsToggle() {
+          var btn = document.getElementById('btn-toggle-tips');
+          if (btn) {
+            btn.addEventListener('click', function () {
+              tipsOpen = !tipsOpen;
+              updateTipsInPlace();
+            });
+          }
+        }
+
+        function sectionWrapper(key, title, count, bodyHtml, canHide) {
+          var isOpen = openSections[key];
+          var isVis = resume.sectionVisibility[key] !== false;
+          return (
+            '<section class="section-card ' + (canHide && !isVis ? 'is-hidden-section' : '') + '">' +
+              '<div class="section-header">' +
+                '<button type="button" class="section-toggle-btn" data-toggle-section="' + key + '" aria-expanded="' + isOpen + '">' +
+                  '<span>' + (isOpen ? '▾' : '▸') + '</span>' +
+                  '<span>' + title + '</span>' +
+                  (typeof count === 'number' ? '<span class="section-count-badge">' + count + '</span>' : '') +
+                '</button>' +
+                (canHide
+                  ? '<div class="section-header-controls"><button type="button" class="visibility-btn ' + (!isVis ? 'is-off' : '') + '" data-vis-section="' + key + '" aria-pressed="' + isVis + '">' + (isVis ? '👁 Shown' : '🙈 Hidden') + '</button></div>'
+                  : '') +
+              '</div>' +
+              (isOpen ? '<div class="section-body">' + bodyHtml + '</div>' : '') +
+            '</section>'
+          );
+        }
+
+        function renderBulletsHtml(listName, entryIdx, bullets) {
+          return (
+            '<div class="bullets-section">' +
+              '<div class="field-label-row"><span class="field-label">Bullet Points</span><span class="field-hint">Start with action verbs + numbers</span></div>' +
+              '<div class="bullets-list">' +
+                bullets.map(function (b, bIdx) {
+                  return (
+                    '<div class="bullet-row" data-drag-group="bullet-' + listName + '-' + entryIdx + '" data-drag-idx="' + bIdx + '">' +
+                      '<span class="drag-handle" title="Drag to reorder">⋮⋮</span>' +
+                      '<input type="text" class="input" data-bullet-list="' + listName + '" data-entry-idx="' + entryIdx + '" data-bullet-idx="' + bIdx + '" value="' + esc(b) + '" placeholder="e.g., Reduced page load time by 42%..." />' +
+                      '<button type="button" class="icon-btn-xs" data-move-bullet="' + listName + '" data-entry-idx="' + entryIdx + '" data-bullet-idx="' + bIdx + '" data-dir="-1" ' + (bIdx === 0 ? 'disabled' : '') + ' title="Move up">↑</button>' +
+                      '<button type="button" class="icon-btn-xs" data-move-bullet="' + listName + '" data-entry-idx="' + entryIdx + '" data-bullet-idx="' + bIdx + '" data-dir="1" ' + (bIdx === bullets.length - 1 ? 'disabled' : '') + ' title="Move down">↓</button>' +
+                      '<button type="button" class="icon-btn-xs is-danger" data-del-bullet="' + listName + '" data-entry-idx="' + entryIdx + '" data-bullet-idx="' + bIdx + '" title="Delete bullet">✕</button>' +
+                    '</div>'
+                  );
+                }).join('') +
+              '</div>' +
+              '<button type="button" class="btn btn-sm" style="margin-top:8px" data-add-bullet="' + listName + '" data-entry-idx="' + entryIdx + '">+ Add Bullet</button>' +
+            '</div>'
+          );
+        }
+
+        function renderEditor() {
+          var p = resume.personal;
+          var emailErr = validateEmail(p.email);
+          var phoneErr = validatePhone(p.phone);
+          var liErr = validateUrl(p.linkedin);
+          var ghErr = validateUrl(p.github);
+
+          var personalHtml =
+            '<div class="form-grid">' +
+              '<div class="field"><label class="field-label" for="p-name">Full Name</label><input id="p-name" class="input" data-personal="name" value="' + esc(p.name) + '" placeholder="e.g., Aarav Mehta" /></div>' +
+              '<div class="field"><label class="field-label" for="p-title">Professional Title</label><input id="p-title" class="input" data-personal="title" value="' + esc(p.title) + '" placeholder="e.g., Frontend Software Engineer" /></div>' +
+              '<div class="field"><label class="field-label" for="p-email">Email Address</label><input id="p-email" type="email" class="input" data-personal="email" value="' + esc(p.email) + '" placeholder="name@example.com" aria-invalid="' + Boolean(emailErr) + '" /><span class="field-error" id="err-p-email">' + esc(emailErr) + '</span></div>' +
+              '<div class="field"><label class="field-label" for="p-phone">Phone Number</label><input id="p-phone" type="tel" class="input" data-personal="phone" value="' + esc(p.phone) + '" placeholder="+1 (415) 890-3412" aria-invalid="' + Boolean(phoneErr) + '" /><span class="field-error" id="err-p-phone">' + esc(phoneErr) + '</span></div>' +
+              '<div class="field"><label class="field-label" for="p-city">City / Location</label><input id="p-city" class="input" data-personal="city" value="' + esc(p.city) + '" placeholder="e.g., San Francisco, CA" /></div>' +
+              '<div class="field"><label class="field-label" for="p-linkedin">LinkedIn URL</label><input id="p-linkedin" type="url" class="input" data-personal="linkedin" value="' + esc(p.linkedin) + '" placeholder="https://linkedin.com/in/username" aria-invalid="' + Boolean(liErr) + '" /><span class="field-error" id="err-p-linkedin">' + esc(liErr) + '</span></div>' +
+              '<div class="field field-full"><label class="field-label" for="p-github">GitHub / Portfolio URL</label><input id="p-github" type="url" class="input" data-personal="github" value="' + esc(p.github) + '" placeholder="https://github.com/username" aria-invalid="' + Boolean(ghErr) + '" /><span class="field-error" id="err-p-github">' + esc(ghErr) + '</span></div>' +
+            '</div>';
+
+          var sumLen = resume.summary.length;
+          var summaryHtml =
+            '<div class="field">' +
+              '<div class="field-label-row"><label class="field-label" for="r-summary">Professional Summary</label><span id="summary-counter" class="char-counter ' + (sumLen > 450 ? 'is-warn' : '') + '">' + sumLen + ' / 450 recommended chars</span></div>' +
+              '<textarea id="r-summary" class="textarea" rows="4" placeholder="Summarize your experience and 1–2 measurable achievements...">' + esc(resume.summary) + '</textarea>' +
+            '</div>';
+
+          var eduHtml =
+            (resume.education.length === 0 ? '<p class="empty-state-hint">No education entries yet.</p>' : '<div class="entries-list">' + resume.education.map(function (e, idx) {
+              return (
+                '<div class="entry-card" data-drag-group="education" data-drag-idx="' + idx + '">' +
+                  '<div class="entry-card-header">' +
+                    '<div class="entry-card-title-group"><span class="drag-handle" title="Drag to reorder">⋮⋮</span><span class="entry-card-title">' + esc(e.institution || ('Education #' + (idx + 1))) + '</span></div>' +
+                    '<div class="entry-card-actions">' +
+                      '<button type="button" class="icon-btn-xs" data-move-entry="education" data-idx="' + idx + '" data-dir="-1" ' + (idx === 0 ? 'disabled' : '') + '>↑</button>' +
+                      '<button type="button" class="icon-btn-xs" data-move-entry="education" data-idx="' + idx + '" data-dir="1" ' + (idx === resume.education.length - 1 ? 'disabled' : '') + '>↓</button>' +
+                      '<button type="button" class="icon-btn-xs is-danger" data-del-entry="education" data-idx="' + idx + '">✕</button>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div class="form-grid">' +
+                    '<div class="field field-full"><label class="field-label">School / University</label><input class="input" data-list="education" data-idx="' + idx + '" data-field="institution" value="' + esc(e.institution) + '" /></div>' +
+                    '<div class="field"><label class="field-label">Degree</label><input class="input" data-list="education" data-idx="' + idx + '" data-field="degree" value="' + esc(e.degree) + '" /></div>' +
+                    '<div class="field"><label class="field-label">Field of Study</label><input class="input" data-list="education" data-idx="' + idx + '" data-field="field" value="' + esc(e.field) + '" /></div>' +
+                    '<div class="field"><label class="field-label">Start Date</label><input type="month" class="input" data-list="education" data-idx="' + idx + '" data-field="startDate" value="' + esc(e.startDate) + '" /></div>' +
+                    '<div class="field"><label class="field-label">End Date</label><input type="month" class="input" data-list="education" data-idx="' + idx + '" data-field="endDate" value="' + esc(e.endDate) + '" /></div>' +
+                    '<div class="field"><label class="field-label">Location</label><input class="input" data-list="education" data-idx="' + idx + '" data-field="location" value="' + esc(e.location) + '" /></div>' +
+                    '<div class="field"><label class="field-label">GPA (optional)</label><input class="input" data-list="education" data-idx="' + idx + '" data-field="gpa" value="' + esc(e.gpa) + '" /></div>' +
+                  '</div>' +
+                '</div>'
+              );
+            }).join('') + '</div>') +
+            '<button type="button" class="btn add-entry-btn" data-add-entry="education">+ Add Education</button>';
+
+          var expHtml =
+            (resume.experience.length === 0 ? '<p class="empty-state-hint">No experience or internships added yet.</p>' : '<div class="entries-list">' + resume.experience.map(function (e, idx) {
+              return (
+                '<div class="entry-card" data-drag-group="experience" data-drag-idx="' + idx + '">' +
+                  '<div class="entry-card-header">' +
+                    '<div class="entry-card-title-group"><span class="drag-handle" title="Drag to reorder">⋮⋮</span><span class="entry-card-title">' + esc((e.role || e.company) ? (e.role + (e.company ? ' @ ' + e.company : '')) : ('Experience #' + (idx + 1))) + '</span></div>' +
+                    '<div class="entry-card-actions">' +
+                      '<button type="button" class="icon-btn-xs" data-move-entry="experience" data-idx="' + idx + '" data-dir="-1" ' + (idx === 0 ? 'disabled' : '') + '>↑</button>' +
+                      '<button type="button" class="icon-btn-xs" data-move-entry="experience" data-idx="' + idx + '" data-dir="1" ' + (idx === resume.experience.length - 1 ? 'disabled' : '') + '>↓</button>' +
+                      '<button type="button" class="icon-btn-xs is-danger" data-del-entry="experience" data-idx="' + idx + '">✕</button>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div class="form-grid">' +
+                    '<div class="field"><label class="field-label">Job Title / Role</label><input class="input" data-list="experience" data-idx="' + idx + '" data-field="role" value="' + esc(e.role) + '" /></div>' +
+                    '<div class="field"><label class="field-label">Company</label><input class="input" data-list="experience" data-idx="' + idx + '" data-field="company" value="' + esc(e.company) + '" /></div>' +
+                    '<div class="field"><label class="field-label">Type</label><select class="input" data-list="experience" data-idx="' + idx + '" data-field="employmentType">' +
+                      ['Full-time', 'Internship', 'Part-time', 'Contract', 'Freelance'].map(function (opt) { return '<option value="' + opt + '" ' + ((e.employmentType || 'Full-time') === opt ? 'selected' : '') + '>' + opt + '</option>'; }).join('') +
+                    '</select></div>' +
+                    '<div class="field"><label class="field-label">Location</label><input class="input" data-list="experience" data-idx="' + idx + '" data-field="location" value="' + esc(e.location) + '" /></div>' +
+                    '<div class="field"><label class="field-label">Start Date</label><input type="month" class="input" data-list="experience" data-idx="' + idx + '" data-field="startDate" value="' + esc(e.startDate) + '" /></div>' +
+                    '<div class="field"><label class="field-label">End Date</label><input type="month" class="input" data-list="experience" data-idx="' + idx + '" data-field="endDate" value="' + (e.current ? '' : esc(e.endDate)) + '" ' + (e.current ? 'disabled' : '') + ' /><label class="checkbox-inline"><input type="checkbox" data-exp-current="' + idx + '" ' + (e.current ? 'checked' : '') + ' /><span>Currently work here</span></label></div>' +
+                  '</div>' +
+                  renderBulletsHtml('experience', idx, e.bullets || ['']) +
+                '</div>'
+              );
+            }).join('') + '</div>') +
+            '<button type="button" class="btn add-entry-btn" data-add-entry="experience">+ Add Experience / Internship</button>';
+
+          var projHtml =
+            (resume.projects.length === 0 ? '<p class="empty-state-hint">No projects added yet.</p>' : '<div class="entries-list">' + resume.projects.map(function (pr, idx) {
+              return (
+                '<div class="entry-card" data-drag-group="projects" data-drag-idx="' + idx + '">' +
+                  '<div class="entry-card-header">' +
+                    '<div class="entry-card-title-group"><span class="drag-handle" title="Drag to reorder">⋮⋮</span><span class="entry-card-title">' + esc(pr.name || ('Project #' + (idx + 1))) + '</span></div>' +
+                    '<div class="entry-card-actions">' +
+                      '<button type="button" class="icon-btn-xs" data-move-entry="projects" data-idx="' + idx + '" data-dir="-1" ' + (idx === 0 ? 'disabled' : '') + '>↑</button>' +
+                      '<button type="button" class="icon-btn-xs" data-move-entry="projects" data-idx="' + idx + '" data-dir="1" ' + (idx === resume.projects.length - 1 ? 'disabled' : '') + '>↓</button>' +
+                      '<button type="button" class="icon-btn-xs is-danger" data-del-entry="projects" data-idx="' + idx + '">✕</button>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div class="form-grid">' +
+                    '<div class="field"><label class="field-label">Project Name</label><input class="input" data-list="projects" data-idx="' + idx + '" data-field="name" value="' + esc(pr.name) + '" /></div>' +
+                    '<div class="field"><label class="field-label">Link (optional)</label><input type="url" class="input" data-list="projects" data-idx="' + idx + '" data-field="link" value="' + esc(pr.link) + '" /></div>' +
+                    '<div class="field field-full"><label class="field-label">Technologies Used</label><input class="input" data-list="projects" data-idx="' + idx + '" data-field="tech" value="' + esc(pr.tech) + '" /></div>' +
+                  '</div>' +
+                  renderBulletsHtml('projects', idx, pr.bullets || ['']) +
+                '</div>'
+              );
+            }).join('') + '</div>') +
+            '<button type="button" class="btn add-entry-btn" data-add-entry="projects">+ Add Project</button>';
+
+          var skillsHtml =
+            '<label class="field-label" for="skills-draft-input">Add Skills (press Enter or comma)</label>' +
+            '<div class="skill-input-row" style="margin-top:6px">' +
+              '<input id="skills-draft-input" class="input" placeholder="e.g., React, TypeScript, CSS Grid..." />' +
+              '<button type="button" class="btn" id="btn-add-skill">+ Add</button>' +
+            '</div>' +
+            (resume.skills.length === 0
+              ? '<p class="empty-state-hint" style="margin-top:10px">No skills added yet.</p>'
+              : '<div class="skills-tags">' + resume.skills.map(function (sk, idx) {
+                  return (
+                    '<div class="skill-tag" draggable="true" data-drag-group="skills" data-drag-idx="' + idx + '">' +
+                      '<span style="opacity:0.6">⋮⋮</span><span>' + esc(sk) + '</span>' +
+                      '<button type="button" class="skill-tag-btn" data-move-skill="' + idx + '" data-dir="-1" ' + (idx === 0 ? 'disabled' : '') + ' title="Move left">←</button>' +
+                      '<button type="button" class="skill-tag-btn" data-move-skill="' + idx + '" data-dir="1" ' + (idx === resume.skills.length - 1 ? 'disabled' : '') + ' title="Move right">→</button>' +
+                      '<button type="button" class="skill-tag-btn" data-del-skill="' + idx + '" title="Remove">✕</button>' +
+                    '</div>'
+                  );
+                }).join('') + '</div>');
+
+          var certsHtml =
+            (resume.certifications.length === 0 ? '<p class="empty-state-hint">No certifications or achievements added yet.</p>' : '<div class="entries-list">' + resume.certifications.map(function (c, idx) {
+              return (
+                '<div class="entry-card" data-drag-group="certifications" data-drag-idx="' + idx + '">' +
+                  '<div class="entry-card-header">' +
+                    '<div class="entry-card-title-group"><span class="drag-handle" title="Drag to reorder">⋮⋮</span><span class="entry-card-title">' + esc(c.title || ('Certification #' + (idx + 1))) + '</span></div>' +
+                    '<div class="entry-card-actions">' +
+                      '<button type="button" class="icon-btn-xs" data-move-entry="certifications" data-idx="' + idx + '" data-dir="-1" ' + (idx === 0 ? 'disabled' : '') + '>↑</button>' +
+                      '<button type="button" class="icon-btn-xs" data-move-entry="certifications" data-idx="' + idx + '" data-dir="1" ' + (idx === resume.certifications.length - 1 ? 'disabled' : '') + '>↓</button>' +
+                      '<button type="button" class="icon-btn-xs is-danger" data-del-entry="certifications" data-idx="' + idx + '">✕</button>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div class="form-grid">' +
+                    '<div class="field field-full"><label class="field-label">Title</label><input class="input" data-list="certifications" data-idx="' + idx + '" data-field="title" value="' + esc(c.title) + '" /></div>' +
+                    '<div class="field"><label class="field-label">Issuer</label><input class="input" data-list="certifications" data-idx="' + idx + '" data-field="issuer" value="' + esc(c.issuer) + '" /></div>' +
+                    '<div class="field"><label class="field-label">Date</label><input type="month" class="input" data-list="certifications" data-idx="' + idx + '" data-field="date" value="' + esc(c.date) + '" /></div>' +
+                    '<div class="field field-full"><label class="field-label">Credential URL (optional)</label><input type="url" class="input" data-list="certifications" data-idx="' + idx + '" data-field="link" value="' + esc(c.link) + '" /></div>' +
+                  '</div>' +
+                '</div>'
+              );
+            }).join('') + '</div>') +
+            '<button type="button" class="btn add-entry-btn" data-add-entry="certifications">+ Add Certification / Achievement</button>';
+
+          var root = document.getElementById('editor-root');
+          root.innerHTML =
+            renderTipsCard() +
+            sectionWrapper('personal', '1. Personal Information', null, personalHtml, false) +
+            sectionWrapper('summary', '2. Summary', null, summaryHtml, true) +
+            sectionWrapper('education', '3. Education', resume.education.length, eduHtml, true) +
+            sectionWrapper('experience', '4. Experience & Internships', resume.experience.length, expHtml, true) +
+            sectionWrapper('projects', '5. Projects', resume.projects.length, projHtml, true) +
+            sectionWrapper('skills', '6. Skills', resume.skills.length, skillsHtml, true) +
+            sectionWrapper('certifications', '7. Certifications & Achievements', resume.certifications.length, certsHtml, true);
+
+          bindEditorEvents();
+        }
+
+        function bindEditorEvents() {
+          bindTipsToggle();
+
+          var root = document.getElementById('editor-root');
+
+          root.querySelectorAll('[data-toggle-section]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var key = btn.getAttribute('data-toggle-section');
+              openSections[key] = !openSections[key];
+              renderEditor();
+            });
+          });
+
+          root.querySelectorAll('[data-vis-section]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var key = btn.getAttribute('data-vis-section');
+              resume.sectionVisibility[key] = !(resume.sectionVisibility[key] !== false);
+              saveResume();
+              renderEditor();
+              renderPreview();
+            });
+          });
+
+          root.querySelectorAll('[data-personal]').forEach(function (input) {
+            input.addEventListener('input', function () {
+              var field = input.getAttribute('data-personal');
+              resume.personal[field] = input.value;
+              saveResume();
+              if (field === 'email' || field === 'phone' || field === 'linkedin' || field === 'github') {
+                var err = field === 'email' ? validateEmail(input.value) : field === 'phone' ? validatePhone(input.value) : validateUrl(input.value);
+                input.setAttribute('aria-invalid', String(Boolean(err)));
+                var errEl = document.getElementById('err-p-' + field);
+                if (errEl) errEl.textContent = err;
+              }
+              updateTipsInPlace();
+              renderPreview();
+            });
+          });
+
+          var sumEl = document.getElementById('r-summary');
+          if (sumEl) {
+            sumEl.addEventListener('input', function () {
+              resume.summary = sumEl.value;
+              saveResume();
+              var counter = document.getElementById('summary-counter');
+              if (counter) {
+                counter.textContent = sumEl.value.length + ' / 450 recommended chars';
+                counter.classList.toggle('is-warn', sumEl.value.length > 450);
+              }
+              updateTipsInPlace();
+              renderPreview();
+            });
+          }
+
+          root.querySelectorAll('[data-list]').forEach(function (el) {
+            var evt = el.tagName === 'SELECT' || el.type === 'month' ? 'change' : 'input';
+            el.addEventListener(evt, function () {
+              var listName = el.getAttribute('data-list');
+              var idx = Number(el.getAttribute('data-idx'));
+              var field = el.getAttribute('data-field');
+              resume[listName][idx][field] = el.value;
+              saveResume();
+              renderPreview();
+            });
+          });
+
+          root.querySelectorAll('[data-exp-current]').forEach(function (cb) {
+            cb.addEventListener('change', function () {
+              var idx = Number(cb.getAttribute('data-exp-current'));
+              resume.experience[idx].current = cb.checked;
+              if (cb.checked) resume.experience[idx].endDate = '';
+              saveResume();
+              renderEditor();
+              renderPreview();
+            });
+          });
+
+          root.querySelectorAll('[data-bullet-list]').forEach(function (input) {
+            input.addEventListener('input', function () {
+              var listName = input.getAttribute('data-bullet-list');
+              var eIdx = Number(input.getAttribute('data-entry-idx'));
+              var bIdx = Number(input.getAttribute('data-bullet-idx'));
+              resume[listName][eIdx].bullets[bIdx] = input.value;
+              saveResume();
+              updateTipsInPlace();
+              renderPreview();
+            });
+          });
+
+          root.querySelectorAll('[data-add-entry]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var key = btn.getAttribute('data-add-entry');
+              var item =
+                key === 'education' ? { id: createId('edu'), institution: '', degree: '', field: '', location: '', startDate: '', endDate: '', gpa: '' } :
+                key === 'experience' ? { id: createId('exp'), role: '', company: '', location: '', employmentType: 'Full-time', startDate: '', endDate: '', current: false, bullets: [''] } :
+                key === 'projects' ? { id: createId('proj'), name: '', tech: '', link: '', bullets: [''] } :
+                { id: createId('cert'), title: '', issuer: '', date: '', link: '' };
+              resume[key].push(item);
+              saveResume();
+              renderEditor();
+              renderPreview();
+            });
+          });
+
+          root.querySelectorAll('[data-del-entry]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var key = btn.getAttribute('data-del-entry');
+              var idx = Number(btn.getAttribute('data-idx'));
+              resume[key].splice(idx, 1);
+              saveResume();
+              renderEditor();
+              renderPreview();
+            });
+          });
+
+          root.querySelectorAll('[data-move-entry]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var key = btn.getAttribute('data-move-entry');
+              var idx = Number(btn.getAttribute('data-idx'));
+              var dir = Number(btn.getAttribute('data-dir'));
+              resume[key] = arrayMove(resume[key], idx, idx + dir);
+              saveResume();
+              renderEditor();
+              renderPreview();
+            });
+          });
+
+          root.querySelectorAll('[data-add-bullet]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var list = btn.getAttribute('data-add-bullet');
+              var idx = Number(btn.getAttribute('data-entry-idx'));
+              resume[list][idx].bullets.push('');
+              saveResume();
+              renderEditor();
+            });
+          });
+
+          root.querySelectorAll('[data-del-bullet]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var list = btn.getAttribute('data-del-bullet');
+              var eIdx = Number(btn.getAttribute('data-entry-idx'));
+              var bIdx = Number(btn.getAttribute('data-bullet-idx'));
+              if (resume[list][eIdx].bullets.length === 1) {
+                resume[list][eIdx].bullets = [''];
+              } else {
+                resume[list][eIdx].bullets.splice(bIdx, 1);
+              }
+              saveResume();
+              renderEditor();
+              renderPreview();
+            });
+          });
+
+          root.querySelectorAll('[data-move-bullet]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var list = btn.getAttribute('data-move-bullet');
+              var eIdx = Number(btn.getAttribute('data-entry-idx'));
+              var bIdx = Number(btn.getAttribute('data-bullet-idx'));
+              var dir = Number(btn.getAttribute('data-dir'));
+              resume[list][eIdx].bullets = arrayMove(resume[list][eIdx].bullets, bIdx, bIdx + dir);
+              saveResume();
+              renderEditor();
+              renderPreview();
+            });
+          });
+
+          // Skills input & tags
+          var skillInput = document.getElementById('skills-draft-input');
+          var addSkillBtn = document.getElementById('btn-add-skill');
+          function commitSkills(raw) {
+            var items = raw.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+            if (!items.length) return;
+            var seen = new Set(resume.skills.map(function (s) { return s.toLowerCase(); }));
+            items.forEach(function (it) {
+              if (!seen.has(it.toLowerCase())) {
+                seen.add(it.toLowerCase());
+                resume.skills.push(it);
+              }
+            });
+            saveResume();
+            renderEditor();
+            renderPreview();
+          }
+          if (skillInput) {
+            skillInput.addEventListener('keydown', function (e) {
+              if (e.key === 'Enter' || e.key === ',') {
+                e.preventDefault();
+                commitSkills(skillInput.value);
+              }
+            });
+          }
+          if (addSkillBtn && skillInput) {
+            addSkillBtn.addEventListener('click', function () {
+              commitSkills(skillInput.value);
+            });
+          }
+
+          root.querySelectorAll('[data-del-skill]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              resume.skills.splice(Number(btn.getAttribute('data-del-skill')), 1);
+              saveResume();
+              renderEditor();
+              renderPreview();
+            });
+          });
+
+          root.querySelectorAll('[data-move-skill]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var idx = Number(btn.getAttribute('data-move-skill'));
+              var dir = Number(btn.getAttribute('data-dir'));
+              resume.skills = arrayMove(resume.skills, idx, idx + dir);
+              saveResume();
+              renderEditor();
+              renderPreview();
+            });
+          });
+
+          // Drag-to-reorder across cards, bullets, and skill tags
+          var dragState = null;
+          root.querySelectorAll('[data-drag-group]').forEach(function (el) {
+            var handle = el.querySelector('.drag-handle');
+            if (handle) {
+              handle.addEventListener('mousedown', function () { el.setAttribute('draggable', 'true'); });
+              handle.addEventListener('mouseup', function () { el.removeAttribute('draggable'); });
+            }
+            el.addEventListener('dragstart', function (e) {
+              dragState = { group: el.getAttribute('data-drag-group'), idx: Number(el.getAttribute('data-drag-idx')) };
+              el.classList.add('is-dragging');
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', String(dragState.idx));
+            });
+            el.addEventListener('dragover', function (e) {
+              if (!dragState || dragState.group !== el.getAttribute('data-drag-group')) return;
+              e.preventDefault();
+              el.classList.add('is-drag-over');
+            });
+            el.addEventListener('dragleave', function () {
+              el.classList.remove('is-drag-over');
+            });
+            el.addEventListener('drop', function (e) {
+              el.classList.remove('is-drag-over');
+              if (!dragState || dragState.group !== el.getAttribute('data-drag-group')) return;
+              e.preventDefault();
+              var toIdx = Number(el.getAttribute('data-drag-idx'));
+              if (dragState.idx === toIdx) return;
+              var grp = dragState.group;
+              if (grp.indexOf('bullet-') === 0) {
+                var parts = grp.split('-');
+                var listName = parts[1];
+                var eIdx = Number(parts[2]);
+                resume[listName][eIdx].bullets = arrayMove(resume[listName][eIdx].bullets, dragState.idx, toIdx);
+              } else {
+                resume[grp] = arrayMove(resume[grp], dragState.idx, toIdx);
+              }
+              saveResume();
+              renderEditor();
+              renderPreview();
+            });
+            el.addEventListener('dragend', function () {
+              el.classList.remove('is-dragging');
+              if (handle) el.removeAttribute('draggable');
+              dragState = null;
+            });
+          });
+        }
+
+        function renderExpListHtml() {
+          return resume.experience.map(function (exp) {
+            var range = formatDateRange(exp.startDate, exp.endDate, exp.current);
+            var bullets = (exp.bullets || []).map(function (b) { return b.trim(); }).filter(Boolean);
+            var typeLabel = exp.employmentType && exp.employmentType !== 'Full-time' ? ' (' + exp.employmentType + ')' : '';
+            return (
+              '<article class="resume-entry">' +
+                '<div class="resume-entry-top"><h3 class="resume-entry-title">' + esc(exp.role || 'Role') + esc(typeLabel) + '</h3>' + (range ? '<span class="resume-entry-date">' + esc(range) + '</span>' : '') + '</div>' +
+                ((exp.company || exp.location) ? '<div class="resume-entry-sub"><span>' + esc(exp.company) + '</span>' + (exp.location ? '<span>' + esc(exp.location) + '</span>' : '') + '</div>' : '') +
+                (bullets.length ? '<ul class="resume-bullets">' + bullets.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul>' : '') +
+              '</article>'
+            );
+          }).join('');
+        }
+
+        function renderProjListHtml() {
+          return resume.projects.map(function (pr) {
+            var bullets = (pr.bullets || []).map(function (b) { return b.trim(); }).filter(Boolean);
+            return (
+              '<article class="resume-entry">' +
+                '<div class="resume-entry-top"><h3 class="resume-entry-title">' + esc(pr.name || 'Untitled Project') + '</h3>' +
+                  (pr.link ? '<a class="resume-entry-date" href="' + esc(normalizeHref(pr.link)) + '" target="_blank" rel="noreferrer">' + esc(displayUrl(pr.link)) + '</a>' : '') +
+                '</div>' +
+                (pr.tech ? '<div class="resume-entry-sub"><span>' + esc(pr.tech) + '</span></div>' : '') +
+                (bullets.length ? '<ul class="resume-bullets">' + bullets.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul>' : '') +
+              '</article>'
+            );
+          }).join('');
+        }
+
+        function renderEduListHtml() {
+          return resume.education.map(function (ed) {
+            var range = formatDateRange(ed.startDate, ed.endDate, false);
+            var deg = [ed.degree, ed.field].filter(Boolean).join(' in ');
+            var sub = deg + (ed.gpa ? (deg ? ' • ' : '') + 'GPA: ' + ed.gpa : '');
+            return (
+              '<article class="resume-entry">' +
+                '<div class="resume-entry-top"><h3 class="resume-entry-title">' + esc(ed.institution || 'Institution') + '</h3>' + (range ? '<span class="resume-entry-date">' + esc(range) + '</span>' : '') + '</div>' +
+                ((sub || ed.location) ? '<div class="resume-entry-sub"><span>' + esc(sub) + '</span>' + (ed.location ? '<span>' + esc(ed.location) + '</span>' : '') + '</div>' : '') +
+              '</article>'
+            );
+          }).join('');
+        }
+
+        function renderCertListHtml() {
+          return resume.certifications.map(function (c) {
+            var dt = formatYearMonth(c.date);
+            var titleHtml = c.link ? '<a href="' + esc(normalizeHref(c.link)) + '" target="_blank" rel="noreferrer">' + esc(c.title || 'Certification') + '</a>' : esc(c.title || 'Certification');
+            return (
+              '<article class="resume-entry">' +
+                '<div class="resume-entry-top"><h3 class="resume-entry-title">' + titleHtml + '</h3>' + (dt ? '<span class="resume-entry-date">' + esc(dt) + '</span>' : '') + '</div>' +
+                (c.issuer ? '<div class="resume-entry-sub"><span>' + esc(c.issuer) + '</span></div>' : '') +
+              '</article>'
+            );
+          }).join('');
+        }
+
+        function renderPreview() {
+          var sheet = document.getElementById('resume-sheet');
+          var contentEl = document.getElementById('resume-sheet-content');
+          var s = resume.settings;
+          sheet.style.setProperty('--accent-color', s.accentColor);
+          sheet.style.setProperty('--resume-font', FONT_STACKS[s.fontFamily] || FONT_STACKS.inter);
+          sheet.style.setProperty('--resume-font-size', s.fontSize + 'pt');
+
+          var p = resume.personal;
+          var vis = resume.sectionVisibility;
+          var hasAny = Boolean(p.name.trim() || p.title.trim() || p.email.trim() || p.phone.trim() || resume.summary.trim() || resume.experience.length || resume.projects.length || resume.education.length || resume.skills.length || resume.certifications.length);
+
+          if (!hasAny) {
+            contentEl.innerHTML = '<div class="resume-empty-placeholder">Start typing in the editor on the left, or click <strong>Load Sample</strong> in the header to preview a full resume.</div>';
+            recalcPreviewScale();
+            return;
+          }
+
+          var contacts = [
+            p.email && { label: p.email, href: 'mailto:' + p.email },
+            p.phone && { label: p.phone, href: 'tel:' + p.phone },
+            p.city && { label: p.city },
+            p.linkedin && { label: displayUrl(p.linkedin), href: normalizeHref(p.linkedin) },
+            p.github && { label: displayUrl(p.github), href: normalizeHref(p.github) },
+          ].filter(Boolean);
+
+          var contactHtml = contacts.map(function (c) {
+            return '<span class="classic-contact-item">' + (c.href ? '<a href="' + esc(c.href) + '" target="_blank" rel="noreferrer">' + esc(c.label) + '</a>' : esc(c.label)) + '</span>';
+          }).join('');
+
+          if (s.template === 'modern') {
+            contentEl.innerHTML =
+              '<div class="tpl-modern">' +
+                '<header class="modern-header"><h1 class="modern-name">' + esc(p.name || 'Your Name') + '</h1>' + (p.title ? '<p class="modern-role">' + esc(p.title) + '</p>' : '') + '</header>' +
+                '<div class="modern-body">' +
+                  '<aside class="modern-sidebar">' +
+                    (contacts.length ? '<section class="resume-section"><h2 class="resume-section-title">Contact</h2><ul class="modern-contact-list">' + contacts.map(function (c) { return '<li>' + (c.href ? '<a href="' + esc(c.href) + '" target="_blank" rel="noreferrer">' + esc(c.label) + '</a>' : esc(c.label)) + '</li>'; }).join('') + '</ul></section>' : '') +
+                    (vis.skills && resume.skills.length ? '<section class="resume-section"><h2 class="resume-section-title">Skills</h2><div class="modern-skills-grid">' + resume.skills.map(function (sk) { return '<span class="modern-skill-pill">' + esc(sk) + '</span>'; }).join('') + '</div></section>' : '') +
+                    (vis.certifications && resume.certifications.length ? '<section class="resume-section"><h2 class="resume-section-title">Certifications</h2>' + renderCertListHtml() + '</section>' : '') +
+                  '</aside>' +
+                  '<div class="modern-main">' +
+                    (vis.summary && resume.summary.trim() ? '<section class="resume-section"><h2 class="resume-section-title">Profile</h2><p class="resume-summary-text">' + esc(resume.summary) + '</p></section>' : '') +
+                    (vis.experience && resume.experience.length ? '<section class="resume-section"><h2 class="resume-section-title">Experience</h2>' + renderExpListHtml() + '</section>' : '') +
+                    (vis.projects && resume.projects.length ? '<section class="resume-section"><h2 class="resume-section-title">Projects</h2>' + renderProjListHtml() + '</section>' : '') +
+                    (vis.education && resume.education.length ? '<section class="resume-section"><h2 class="resume-section-title">Education</h2>' + renderEduListHtml() + '</section>' : '') +
+                  '</div>' +
+                '</div>' +
+              '</div>';
+          } else if (s.template === 'minimal') {
+            contentEl.innerHTML =
+              '<div class="tpl-minimal">' +
+                '<header class="minimal-header">' +
+                  (p.name ? '<h1 class="minimal-name">' + esc(p.name) + '</h1>' : '') +
+                  (p.title ? '<p class="minimal-role">' + esc(p.title) + '</p>' : '') +
+                  (contacts.length ? '<div class="minimal-contact">' + contactHtml + '</div>' : '') +
+                '</header>' +
+                (vis.summary && resume.summary.trim() ? '<section class="resume-section minimal-section-row"><h2 class="resume-section-title">About</h2><p class="resume-summary-text">' + esc(resume.summary) + '</p></section>' : '') +
+                (vis.experience && resume.experience.length ? '<section class="resume-section minimal-section-row"><h2 class="resume-section-title">Experience</h2><div>' + renderExpListHtml() + '</div></section>' : '') +
+                (vis.projects && resume.projects.length ? '<section class="resume-section minimal-section-row"><h2 class="resume-section-title">Projects</h2><div>' + renderProjListHtml() + '</div></section>' : '') +
+                (vis.education && resume.education.length ? '<section class="resume-section minimal-section-row"><h2 class="resume-section-title">Education</h2><div>' + renderEduListHtml() + '</div></section>' : '') +
+                (vis.skills && resume.skills.length ? '<section class="resume-section minimal-section-row"><h2 class="resume-section-title">Skills</h2><p class="minimal-skills-text">' + esc(resume.skills.join(' · ')) + '</p></section>' : '') +
+                (vis.certifications && resume.certifications.length ? '<section class="resume-section minimal-section-row"><h2 class="resume-section-title">Recognition</h2><div>' + renderCertListHtml() + '</div></section>' : '') +
+              '</div>';
+          } else {
+            contentEl.innerHTML =
+              '<div class="tpl-classic">' +
+                '<header class="classic-header">' +
+                  (p.name ? '<h1 class="classic-name">' + esc(p.name) + '</h1>' : '') +
+                  (p.title ? '<p class="classic-role">' + esc(p.title) + '</p>' : '') +
+                  (contacts.length ? '<div class="classic-contact">' + contactHtml + '</div>' : '') +
+                '</header>' +
+                (vis.summary && resume.summary.trim() ? '<section class="resume-section"><h2 class="resume-section-title">Summary</h2><p class="resume-summary-text">' + esc(resume.summary) + '</p></section>' : '') +
+                (vis.experience && resume.experience.length ? '<section class="resume-section"><h2 class="resume-section-title">Experience</h2>' + renderExpListHtml() + '</section>' : '') +
+                (vis.projects && resume.projects.length ? '<section class="resume-section"><h2 class="resume-section-title">Projects</h2>' + renderProjListHtml() + '</section>' : '') +
+                (vis.education && resume.education.length ? '<section class="resume-section"><h2 class="resume-section-title">Education</h2>' + renderEduListHtml() + '</section>' : '') +
+                (vis.skills && resume.skills.length ? '<section class="resume-section"><h2 class="resume-section-title">Skills</h2><div class="classic-skills-line">' + resume.skills.map(function (sk) { return '<span class="classic-skill-chip">' + esc(sk) + '</span>'; }).join('') + '</div></section>' : '') +
+                (vis.certifications && resume.certifications.length ? '<section class="resume-section"><h2 class="resume-section-title">Certifications &amp; Achievements</h2>' + renderCertListHtml() + '</section>' : '') +
+              '</div>';
+          }
+
+          recalcPreviewScale();
+        }
+
+        function recalcPreviewScale() {
+          var stage = document.getElementById('preview-stage-wrapper');
+          var scaleBox = document.getElementById('preview-scale-box');
+          var sheet = document.getElementById('resume-sheet');
+          var contentEl = document.getElementById('resume-sheet-content');
+          var guidesEl = document.getElementById('page-break-guides');
+          if (!stage || !scaleBox || !sheet || !contentEl) return;
+
+          var a4Width = sheet.offsetWidth || 794;
+          var a4Height = a4Width * (297 / 210);
+          var available = stage.clientWidth;
+          var scale = available > 0 ? Math.min(1, available / a4Width) : 1;
+
+          var computed = window.getComputedStyle(sheet);
+          var pad = (parseFloat(computed.paddingTop) || 0) + (parseFloat(computed.paddingBottom) || 0);
+          var needed = contentEl.offsetHeight + pad;
+          var pages = Math.max(1, Math.ceil((needed - 2) / a4Height));
+
+          sheet.style.minHeight = (pages * 297) + 'mm';
+          scaleBox.style.width = a4Width + 'px';
+          scaleBox.style.transform = 'scale(' + scale + ')';
+          stage.style.height = Math.ceil(pages * a4Height * scale) + 'px';
+
+          document.getElementById('preview-page-meta').textContent = 'A4 Live Preview • ' + pages + (pages === 1 ? ' Page' : ' Pages');
+          document.getElementById('preview-zoom-meta').textContent = 'Zoom: ' + Math.round(scale * 100) + '%';
+
+          var guidesHtml = '';
+          for (var i = 1; i < pages; i++) {
+            guidesHtml += '<div class="page-break-guide" style="top:' + (i * a4Height) + 'px"><span class="page-break-label">Page ' + (i + 1) + '</span></div>';
+          }
+          guidesEl.innerHTML = guidesHtml;
+        }
+
+        // Global Controls
+        document.querySelectorAll('#template-buttons .segmented-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            resume.settings.template = btn.getAttribute('data-template');
+            saveResume();
+            renderToolbar();
+            renderPreview();
+          });
+        });
+
+        document.getElementById('custom-accent-color').addEventListener('input', function (e) {
+          resume.settings.accentColor = e.target.value;
+          saveResume();
+          renderToolbar();
+          renderPreview();
+        });
+
+        document.getElementById('font-family-select').addEventListener('change', function (e) {
+          resume.settings.fontFamily = e.target.value;
+          saveResume();
+          renderPreview();
+        });
+
+        document.getElementById('font-size-slider').addEventListener('input', function (e) {
+          resume.settings.fontSize = Number(e.target.value);
+          document.getElementById('font-size-value').textContent = resume.settings.fontSize + 'pt';
+          saveResume();
+          renderPreview();
+        });
+
+        document.getElementById('btn-theme-toggle').addEventListener('click', function () {
+          theme = theme === 'dark' ? 'light' : 'dark';
+          applyTheme();
+        });
+
+        document.getElementById('btn-load-sample').addEventListener('click', function () {
+          resume = getSampleResume();
+          saveResume();
+          renderEditor();
+          renderPreview();
+          showToast('Sample resume loaded.');
+        });
+
+        document.getElementById('btn-export-json').addEventListener('click', function () {
+          var safe = (resume.personal.name || 'resume').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'resume';
+          var blob = new Blob([JSON.stringify(resume, null, 2)], { type: 'application/json' });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url;
+          a.download = safe + '-resume.json';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          showToast('Resume exported as JSON.');
+        });
+
+        document.getElementById('btn-import-json').addEventListener('click', function () {
+          document.getElementById('import-file-input').click();
+        });
+
+        document.getElementById('import-file-input').addEventListener('change', function (e) {
+          var file = e.target.files && e.target.files[0];
+          e.target.value = '';
+          if (!file) return;
+          file.text().then(function (txt) {
+            try {
+              resume = normalizeResume(JSON.parse(txt));
+              saveResume();
+              renderToolbar();
+              renderEditor();
+              renderPreview();
+              showToast('Resume JSON imported successfully.');
+            } catch (err) {
+              showToast('The selected file is not valid JSON.', 'error');
+            }
+          });
+        });
+
+        document.getElementById('btn-export-pdf').addEventListener('click', function () {
+          var oldTitle = document.title;
+          if (resume.personal.name.trim()) {
+            document.title = resume.personal.name.trim().replace(/\s+/g, '_') + '_Resume';
+          }
+          window.print();
+          document.title = oldTitle;
+        });
+
+        var modal = document.getElementById('confirm-modal');
+        document.getElementById('btn-reset').addEventListener('click', function () {
+          modal.style.display = 'grid';
+          document.getElementById('btn-modal-cancel').focus();
+        });
+        document.getElementById('btn-modal-cancel').addEventListener('click', function () {
+          modal.style.display = 'none';
+        });
+        document.getElementById('btn-modal-confirm').addEventListener('click', function () {
+          resume = createDefaultResume();
+          saveResume();
+          modal.style.display = 'none';
+          renderToolbar();
+          renderEditor();
+          renderPreview();
+          showToast('All resume fields have been reset.');
+        });
+        window.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && modal.style.display !== 'none') {
+            modal.style.display = 'none';
+          }
+        });
+
+        function updateMobileTabs() {
+          var editPanel = document.getElementById('panel-edit');
+          var prevPanel = document.getElementById('panel-preview');
+          var tEdit = document.getElementById('tab-edit');
+          var tPrev = document.getElementById('tab-preview');
+          editPanel.classList.toggle('is-mobile-hidden', mobileTab !== 'edit');
+          prevPanel.classList.toggle('is-mobile-hidden', mobileTab !== 'preview');
+          tEdit.classList.toggle('is-active', mobileTab === 'edit');
+          tPrev.classList.toggle('is-active', mobileTab === 'preview');
+          tEdit.setAttribute('aria-selected', String(mobileTab === 'edit'));
+          tPrev.setAttribute('aria-selected', String(mobileTab === 'preview'));
+          if (mobileTab === 'preview') recalcPreviewScale();
+        }
+        document.getElementById('tab-edit').addEventListener('click', function () { mobileTab = 'edit'; updateMobileTabs(); });
+        document.getElementById('tab-preview').addEventListener('click', function () { mobileTab = 'preview'; updateMobileTabs(); });
+
+        if (typeof ResizeObserver !== 'undefined') {
+          var ro = new ResizeObserver(recalcPreviewScale);
+          ro.observe(document.getElementById('preview-stage-wrapper'));
+        }
+        window.addEventListener('resize', recalcPreviewScale);
+
+        applyTheme();
+        renderToolbar();
+        renderEditor();
+        renderPreview();
+        updateMobileTabs();
+      })();
+    </script>
+  </body>
+</html>

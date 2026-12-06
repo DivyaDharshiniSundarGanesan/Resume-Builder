@@ -1,0 +1,432 @@
+/* ==========================================================================
+   Live A4 Preview, Multi-Page Guides, Templates & @media print Rules
+   ========================================================================== */
+
+.preview-controls {
+  width: 100%;
+  max-width: 840px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  color: var(--text-primary);
+}
+
+.preview-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-sm);
+}
+
+.preview-stage-wrapper {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.preview-scale-box {
+  transform-origin: top center;
+  position: relative;
+}
+
+/* A4 Sheet (always white, regardless of editor light/dark mode) */
+.resume-sheet {
+  width: 210mm;
+  min-height: 297mm;
+  background-color: #ffffff;
+  color: #1f2937;
+  box-shadow: var(--shadow-lg);
+  padding: 12mm 14mm;
+  font-family: var(--resume-font, 'Inter', sans-serif);
+  font-size: var(--resume-font-size, 10pt);
+  line-height: 1.42;
+  position: relative;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Visual Page Break Guides on Screen (hidden in print) */
+.page-break-guide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed #94a3b8;
+  pointer-events: none;
+  z-index: 5;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.page-break-label {
+  transform: translateY(-50%);
+  margin-right: 10px;
+  background: #334155;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: 'Inter', sans-serif;
+}
+
+/* Shared Resume Typography & Multi-page Break Rules */
+.resume-sheet h1,
+.resume-sheet h2,
+.resume-sheet h3,
+.resume-sheet p,
+.resume-sheet ul {
+  margin: 0;
+}
+
+.resume-sheet a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.resume-sheet a:hover {
+  text-decoration: underline;
+}
+
+.resume-section {
+  margin-bottom: 1.05em;
+}
+
+.resume-section:last-child {
+  margin-bottom: 0;
+}
+
+.resume-section-title {
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+.resume-entry {
+  break-inside: avoid;
+  page-break-inside: avoid;
+  margin-bottom: 0.72em;
+}
+
+.resume-entry:last-child {
+  margin-bottom: 0;
+}
+
+.resume-bullets {
+  margin: 0.3em 0 0;
+  padding-left: 1.25em;
+  list-style-type: disc;
+}
+
+.resume-bullets li {
+  margin-bottom: 0.18em;
+}
+
+.resume-bullets li:last-child {
+  margin-bottom: 0;
+}
+
+.resume-entry-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.resume-entry-sub {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  color: #4b5563;
+  font-size: 0.94em;
+}
+
+.resume-entry-title {
+  font-weight: 700;
+  color: #111827;
+}
+
+.resume-entry-date {
+  font-size: 0.9em;
+  color: #4b5563;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.resume-summary-text {
+  color: #374151;
+}
+
+.resume-empty-placeholder {
+  text-align: center;
+  padding: 60px 24px;
+  color: #9ca3af;
+  font-size: 1.05em;
+}
+
+/* ==========================================================================
+   TEMPLATE 1: CLASSIC (Single-column, ATS-friendly)
+   ========================================================================== */
+
+.tpl-classic .classic-header {
+  text-align: center;
+  border-bottom: 2px solid var(--accent-color, #2563eb);
+  padding-bottom: 0.75em;
+  margin-bottom: 1em;
+}
+
+.tpl-classic .classic-name {
+  font-size: 2em;
+  font-weight: 700;
+  color: #111827;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+.tpl-classic .classic-role {
+  font-size: 1.08em;
+  font-weight: 600;
+  color: var(--accent-color, #2563eb);
+  margin-top: 0.2em;
+}
+
+.tpl-classic .classic-contact {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+  margin-top: 0.5em;
+  font-size: 0.88em;
+  color: #4b5563;
+}
+
+.tpl-classic .classic-contact-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tpl-classic .resume-section-title {
+  font-size: 1.02em;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent-color, #2563eb);
+  border-bottom: 1px solid #d1d5db;
+  padding-bottom: 0.2em;
+  margin-bottom: 0.55em;
+}
+
+.tpl-classic .classic-skills-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.tpl-classic .classic-skill-chip {
+  font-size: 0.92em;
+  color: #1f2937;
+}
+
+.tpl-classic .classic-skill-chip:not(:last-child)::after {
+  content: '•';
+  margin-left: 8px;
+  color: #9ca3af;
+}
+
+/* ==========================================================================
+   TEMPLATE 2: MODERN (Colored header + sidebar for skills/contact/certs)
+   ========================================================================== */
+
+.tpl-modern {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1em;
+}
+
+.tpl-modern .modern-header {
+  background-color: var(--accent-color, #2563eb);
+  color: #ffffff;
+  padding: 1.25em 1.4em;
+  border-radius: 6px;
+}
+
+.tpl-modern .modern-name {
+  font-size: 2em;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #ffffff;
+}
+
+.tpl-modern .modern-role {
+  font-size: 1.08em;
+  font-weight: 500;
+  opacity: 0.94;
+  margin-top: 0.22em;
+  color: #ffffff;
+}
+
+.tpl-modern .modern-body {
+  display: grid;
+  grid-template-columns: 33% 1fr;
+  gap: 1.35em;
+  align-items: start;
+}
+
+.tpl-modern .modern-sidebar {
+  background-color: #f8fafc;
+  border-radius: 6px;
+  padding: 0.95em;
+  border-left: 3px solid var(--accent-color, #2563eb);
+}
+
+.tpl-modern .modern-sidebar .resume-section-title,
+.tpl-modern .modern-main .resume-section-title {
+  font-size: 0.96em;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent-color, #2563eb);
+  margin-bottom: 0.5em;
+  padding-bottom: 0.2em;
+  border-bottom: 1.5px solid #e2e8f0;
+}
+
+.tpl-modern .modern-contact-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+  font-size: 0.88em;
+  color: #334155;
+}
+
+.tpl-modern .modern-contact-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.tpl-modern .modern-skills-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.tpl-modern .modern-skill-pill {
+  font-size: 0.84em;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #1e293b;
+}
+
+/* ==========================================================================
+   TEMPLATE 3: MINIMAL (Generous whitespace, clean airy typography)
+   ========================================================================== */
+
+.tpl-minimal {
+  padding: 0.3em 0.4em;
+}
+
+.tpl-minimal .minimal-header {
+  margin-bottom: 1.55em;
+}
+
+.tpl-minimal .minimal-name {
+  font-size: 2.15em;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #111827;
+  line-height: 1.1;
+}
+
+.tpl-minimal .minimal-role {
+  font-size: 1.06em;
+  font-weight: 400;
+  color: var(--accent-color, #2563eb);
+  margin-top: 0.28em;
+}
+
+.tpl-minimal .minimal-contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 0.7em;
+  font-size: 0.86em;
+  color: #6b7280;
+}
+
+.tpl-minimal .resume-section {
+  margin-bottom: 1.45em;
+}
+
+.tpl-minimal .minimal-section-row {
+  display: grid;
+  grid-template-columns: 24% 1fr;
+  gap: 1.1em;
+  align-items: start;
+}
+
+.tpl-minimal .resume-section-title {
+  font-size: 0.84em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--accent-color, #2563eb);
+  padding-top: 0.15em;
+}
+
+.tpl-minimal .minimal-skills-text {
+  color: #374151;
+  line-height: 1.55;
+}
+
+/* ==========================================================================
+   Print & Vector PDF Export (A4, Text-Based, Multi-Page)
+   ========================================================================== */
+
+@page {
+  size: A4 portrait;
+  margin: 12mm 14mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  /* Ensure background colors (e.g. Modern template header) print accurately */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .page-break-guide {
+    display: none !important;
+  }
+
+  .resume-sheet {
+    width: 100% !important;
+    min-height: auto !important;
+    height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+  }
+}
